@@ -1,0 +1,43 @@
+name: Validate Profile README & Assets
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate SVG assets and local references
+        run: |
+          python - << 'EOF'
+          import os, re, xml.etree.ElementTree as ET
+
+          assert os.path.exists("README.md"), "Missing README.md"
+          with open("README.md", "r", encoding="utf-8") as f:
+              content = f.read()
+
+          # Verify every local ./assets/... path resolves to a valid SVG
+          refs = set(re.findall(r'\./assets/[A-Za-z0-9_.-]+', content))
+          assert refs, "Expected local ./assets/ references in README.md"
+          for rel in sorted(refs):
+              path = rel.lstrip("./")
+              assert os.path.isfile(path), f"Missing asset file: {path}"
+              if path.endswith(".svg"):
+                  ET.parse(path)
+              print(f"Verified asset: {path}")
+          EOF
